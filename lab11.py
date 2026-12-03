@@ -16,7 +16,13 @@ async def gather_doubled(numbers):
     # TODO (Part 1, async): run one async task per number that returns n * 2, all
     #   CONCURRENTLY with asyncio.gather, and return the results as a list in the same
     #   order as `numbers`.
-    pass
+    async def _double_one(n):
+        await asyncio.sleep(0)
+        return n * 2
+
+    coros = [_double_one(n) for n in numbers]
+    results = await asyncio.gather(*coros)
+    return list(results)
 
 
 async def fastest(jobs):
@@ -25,7 +31,26 @@ async def fastest(jobs):
     # TODO (Part 2, async): `jobs` is a list of (label, delay) pairs. Start them all
     #   concurrently - each one just does `await asyncio.sleep(delay)` - and return the
     #   label of the FIRST job to finish. (Hint: asyncio.as_completed.)
-    pass
+    if not jobs:
+        return None
+
+    async def _run_job(label, delay):
+        await asyncio.sleep(delay)
+        return label
+
+    tasks = [asyncio.create_task(_run_job(label, delay)) for label, delay in jobs]
+    winner = None
+    try:
+        for completed in asyncio.as_completed(tasks):
+            winner = await completed
+            break
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    return winner
 
 
 def echo_once(host, port, message):
@@ -34,13 +59,18 @@ def echo_once(host, port, message):
     # TODO (Part 3, sockets): open a TCP socket and connect to (host, port). Send
     #   `message` (encode it to bytes first), receive the server's reply, and return it
     #   as a string. (Hint: socket.socket, .connect, .sendall, .recv, .decode.)
-    pass
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.connect((host, port))
+        sock.sendall(message.encode())
+        data = sock.recv(1024)
+        return data.decode()
 
 
 def main():
     # Optional scratch space - try the async parts here, e.g.:
     # print(asyncio.run(gather_doubled([1, 2, 3, 4])))   # [2, 4, 6, 8]
-    pass
+    print(asyncio.run(gather_doubled([1, 2, 3, 4])))
+    print(asyncio.run(fastest([("A", 0.06), ("B", 0.02), ("C", 0.04)])))
 
 
 if __name__ == "__main__":
